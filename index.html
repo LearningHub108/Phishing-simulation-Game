@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>THE PHISHING MATRIX — Spot the Glitch</title>
+<style>
+  :root {
+    --bg: #040805;
+    --panel: rgba(8, 20, 11, 0.9);
+    --panel-alt: rgba(12, 28, 16, 0.95);
+    --green: #00ff41;
+    --green-dim: #00b32c;
+    --green-dark: #062810;
+    --cyan: #38bdf8;
+    --red: #ff3b5c;
+    --red-dark: #330912;
+    --amber: #fbbf24;
+    --text: #d8ffe2;
+    --muted: #7cb88c;
+    --border: rgba(0, 255, 65, 0.28);
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Courier New", Courier, monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  canvas#matrix-bg {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    opacity: 0.24;
+    pointer-events: none;
+  }
+
+  .glitch-flash {
+    animation: glitchShake 0.42s cubic-bezier(.36,.07,.19,.97) both;
+  }
+
+  @keyframes glitchShake {
+    0%, 100% { transform: translate(0, 0); filter: hue-rotate(0deg); }
+    20% { transform: translate(-7px, 3px); filter: hue-rotate(-35deg) saturate(1.8); }
+    40% { transform: translate(7px, -4px); }
+    60% { transform: translate(-5px, -2px); }
+    80% { transform: translate(5px, 3px); }
+  }
+
+  .app-shell {
+    position: relative;
+    z-index: 1;
+    max-width: 920px;
+    margin: 0 auto;
+    padding: 24px 18px 48px;
+  }
+
+  .hud {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 16px;
+    margin-bottom: 20px;
+    box-shadow: 0 0 24px rgba(0, 255, 65, 0.08);
+  }
+
+  .brand {
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: var(--green);
+    font-size: 0.95rem;
+    text-shadow: 0 0 10px rgba(0, 255, 65, 0.45);
+  }
+
+  .stats {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+    font-size: 0.85rem;
+  }
+
+  .stat-pill {
+    background: var(--green-dark);
+    border: 1px solid var(--border);
+    padding: 5px 10px;
+    border-radius: 6px;
+  }
+
+  .integrity-bar-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .bar-track {
+    width: 96px;
+    height: 10px;
+    background: #0d1c11;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    width: 100%;
+    background: linear-gradient(90deg, #00b32c, #00ff41);
+    transition: width 0.35s ease, background 0.35s ease;
+  }
+
+  .icon-btn {
+    background: transparent;
+    color: var(--green);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-family: inherit;
+    font-size: 0.78rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .icon-btn:hover {
+    background: var(--green-dark);
+    border-color: var(--green);
+  }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 26px;
+    box-shadow: 0 0 36px rgba(0, 255, 65, 0.1);
+    backdrop-filter: blur(6px);
+  }
+
+  h1 {
+    font-size: clamp(1.5rem, 3.6vw, 2.35rem);
+    color: var(--green);
+    letter-spacing: 2px;
+    margin-bottom: 10px;
+    text-shadow: 0 0 18px rgba(0, 255, 65, 0.35);
+  }
+
+  .subtitle {
+    color: var(--muted);
+    font-size: 0.95rem;
+    line-height: 1.6;
+    margin-bottom: 18px;
+  }
+
+  .terminal-box {
+    background: #030a05;
+    border: 1px solid rgba(0, 255, 65, 0.22);
+    border-radius: 8px;
+    padding: 16px;
+    margin: 16px 0 22px;
+    line-height: 1.65;
+    font-size: 0.92rem;
+    color: var(--text);
+  }
+
+  .rules-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+    margin-bottom: 22px;
+  }
+
+  .rule-box {
+    background: var(--panel-alt);
+    border: 1px solid rgba(0, 255, 65, 0.18);
+    border-radius: 8px;
+    padding: 14px;
+    font-size: 0.85rem;
+    line-height: 1.5;
+  }
+
+  .rule-box strong {
+    color: var(--green);
+    display: block;
+    margin-bottom: 4px;
+  }
+
+  .btn-primary {
+    background: var(--green);
+    color: #031106;
+    border: none;
+    border-radius: 8px;
+    padding: 12px 22px;
+    font-family: inherit;
+    font-weight: 700;
+    font-size: 0.95rem;
+    letter-spacing: 1px;
+    cursor: pointer;
+    box-shadow: 0 0 20px rgba(0, 255, 65, 0.35);
+    transition: transform 0.15s ease, box-shadow 0.2s ease;
+  }
+
+  .btn-primary:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 0 28px rgba(0, 255, 65, 0.55);
+  }
+
+  .mission-meta {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid rgba(0, 255, 65, 0.16);
+    font-size: 0.84rem;
+    color: var(--muted);
+  }
+
+  .channel-tag {
+    background: rgba(56, 189, 248, 0.14);
+    color: var(--cyan);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 700;
+  }
+
+  .msg-frame {
+    background: #061209;
+    border: 1px solid rgba(0, 255, 65, 0.25);
+    border-radius: 10px;
+    padding: 18px;
+    margin-bottom: 14px;
+  }
+
+  .msg-header-row {
+    font-size: 0.84rem;
+    margin-bottom: 6px;
+    color: var(--muted);
+    word-break: break-word;
+  }
+
+  .msg-header-row span {
+    color: var(--text);
+  }
+
+  .msg-body {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px dashed rgba(0, 255, 65, 0.2);
+    font-size: 0.94rem;
+    line-height: 1.65;
+    white-space: pre-line;
+  }
+
+  .fake-link {
+    display: inline-block;
+    margin-top: 10px;
+    color: var(--cyan);
+    text-decoration: underline;
+    background: rgba(56, 189, 248, 0.08);
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 0.86rem;
+  }
+
+  .inspector-toggle {
+    background: rgba(56, 189, 248, 0.1);
+    color: var(--cyan);
+    border: 1px solid rgba(56, 189, 248, 0.4);
+    border-radius: 7px;
+    padding: 8px 13px;
+    font-family: inherit;
+    font-size: 0.82rem;
+    cursor: pointer;
+    margin-bottom: 14px;
+  }
+
+  .inspector-toggle:hover {
+    background: rgba(56, 189, 248, 0.2);
+  }
+
+  .inspector-drawer {
+    display: none;
+    background: #030b10;
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    border-radius: 8px;
+    padding: 14px;
+    margin-bottom: 18px;
+    font-size: 0.82rem;
+    line-height: 1.6;
+    color: #bae6fd;
+  }
+
+  .inspector-drawer.open {
+    display: block;
+  }
+
+  .pill-choices {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 14px;
+    margin-top: 8px;
+  }
+
+  .pill-btn {
+    border: none;
+    border-radius: 10px;
+    padding: 16px 18px;
+    font-family: inherit;
+    cursor: pointer;
+    text-align: left;
+    transition: transform 0.15s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+  }
+
+  .pill-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  .pill-btn:not(:disabled):hover {
+    transform: translateY(-2px);
+  }
+
+  .pill-red {
+    background: linear-gradient(135deg, #6b0f22, #b91c3c);
+    color: #fff1f2;
+    border: 1px solid #ff6b86;
+    box-shadow: 0 0 18px rgba(255, 59, 92, 0.28);
+  }
+
+  .pill-blue {
+    background: linear-gradient(135deg, #0c3b6e, #0284c7);
+    color: #f0f9ff;
+    border: 1px solid #7dd3fc;
+    box-shadow: 0 0 18px rgba(56, 189, 248, 0.25);
+  }
+
+  .pill-title {
+    display: block;
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    margin-bottom: 4px;
+  }
+
+  .pill-sub {
+    display: block;
+    font-size: 0.78rem;
+    opacity: 0.9;
+  }
+
+  .feedback-box {
+    margin-top: 18px;
+    border-radius: 10px;
+    padding: 16px;
+    border: 1px solid;
+    line-height: 1.6;
+    font-size: 0.9rem;
+  }
+
+  .feedback-ok {
+    background: rgba(0, 255, 65, 0.08);
+    border-color: rgba(0, 255, 65, 0.45);
+    color: #d8ffe2;
+  }
+
+  .feedback-bad {
+    background: rgba(255, 59, 92, 0.12);
+    border-color: rgba(255, 59, 92, 0.55);
+    color: #ffe4e8;
+  }
+
+  .feedback-head {
+    font-weight: 700;
+    font-size: 1rem;
+    margin-bottom: 6px;
+  }
+
+  .rank-badge {
+    display: inline-block;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: var(--green-dark);
+    border: 1px solid var(--green);
+    color: var(--green);
+    font-weight: 700;
+    margin: 10px 0 16px;
+    font-size: 0.9rem;
+  }
+
+  .summary-list {
+    margin: 16px 0 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .summary-item {
+    background: #061209;
+    border: 1px solid rgba(0, 255, 65, 0.18);
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-size: 0.84rem;
+    line-height: 1.5;
+  }
+
+  .hidden {
+    display: none;
+  }
+</style>
+</head>
+<body>
+<canvas id="matrix-bg"></canvas>
+
+<div class="app-shell" id="app-root">
+  <header class="hud">
+    <div class="brand">THE PHISHING MATRIX // v1.0</div>
+    <div class="stats">
+      <div class="stat-pill" id="hud-mission">MISSION: 0/6</div>
+      <div class="stat-pill" id="hud-score">SCORE: 0</div>
+      <div class="stat-pill integrity-bar-wrap">
+        <span id="hud-integrity-label">INTEGRITY: 100%</span>
+        <div class="bar-track">
+          <div class="bar-fill" id="integrity-fill"></div>
+        </div>
+      </div>
+      <button class="icon-btn" id="sound-toggle" type="button">SFX: ON</button>
+    </div>
+  </header>
+
+  <!-- INTRO SCREEN -->
+  <section class="card" id="intro-screen">
+    <h1>THE PHISHING MATRIX</h1>
+    <p class="subtitle">Spot the Glitch. Protect the Construct.</p>
+
+    <div class="terminal-box" id="intro-typewriter"></div>
+
+    <div class="rules-grid">
+      <div class="rule-box">
+        <strong>🔴 RED PILL — EXPOSE THE GLITCH</strong>
+        Choose when a message is a phishing trap, spoofed sender, malicious link, or social engineering trick.
+      </div>
+      <div class="rule-box">
+        <strong>🔵 BLUE PILL — TRUST THE SIGNAL</strong>
+        Choose when a communication is genuinely safe and verified. Not every alert is a trap—look closely.
+      </div>
+      <div class="rule-box">
+        <strong>🔍 HEADER INSPECTOR</strong>
+        Open raw headers and destination URLs on every mission before making your call.
+      </div>
+    </div>
+
+    <button class="btn-primary" id="start-btn" type="button">ENTER THE SIMULATION</button>
+  </section>
+
+  <!-- MISSION SCREEN -->
+  <section class="card hidden" id="mission-screen">
+    <div class="mission-meta">
+      <span id="mission-counter">MISSION 1 OF 6</span>
+      <span class="channel-tag" id="mission-channel">EMAIL</span>
+      <span id="mission-streak">STREAK: 0</span>
+    </div>
+
+    <div class="msg-frame">
+      <div class="msg-header-row">FROM: <span id="msg-from"></span></div>
+      <div class="msg-header-row" id="msg-subject-row">SUBJECT: <span id="msg-subject"></span></div>
+      <div class="msg-body" id="msg-body"></div>
+      <div class="fake-link hidden" id="msg-link-preview"></div>
+    </div>
+
+    <button class="inspector-toggle" id="inspector-btn" type="button">
+      🔍 INSPECT HEADERS &amp; LINKS
+    </button>
+
+    <div class="inspector-drawer" id="inspector-drawer"></div>
+
+    <div class="pill-choices">
+      <button class="pill-btn pill-red" id="red-pill-btn" type="button">
+        <span class="pill-title">🔴 RED PILL</span>
+        <span class="pill-sub">Expose the Glitch (Report as Phishing)</span>
+      </button>
+      <button class="pill-btn pill-blue" id="blue-pill-btn" type="button">
+        <span class="pill-title">🔵 BLUE PILL</span>
+        <span class="pill-sub">Trust the System (Safe / Legitimate)</span>
+      </button>
+    </div>
+
+    <div class="feedback-box hidden" id="feedback-box">
+      <div class="feedback-head" id="feedback-head"></div>
+      <div id="feedback-body"></div>
+      <div style="margin-top: 14px;">
+        <button class="btn-primary" id="next-btn" type="button">NEXT MISSION →</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- SUMMARY SCREEN -->
+  <section class="card hidden" id="summary-screen">
+    <h1>SIMULATION COMPLETE</h1>
+    <p class="subtitle" id="summary-subtitle"></p>
+    <div class="rank-badge" id="rank-badge"></div>
+    <div class="terminal-box" id="summary-stats"></div>
+    <div class="summary-list" id="summary-list"></div>
+    <button class="btn-primary" id="replay-btn" type="button">RE-ENTER THE MATRIX</button>
+  </section>
+</div>
+
+<script>
+(function () {
+  const MISSIONS = [
+    {
+      id: 1,
+      channel: "EMAIL",
+      from: "IT Service Desk <support@micros0ft-sso-alert.com>",
+      subject: "URGENT: Your corporate mailbox will be suspended in 2 hours",
+      body: "Dear Team Member,
+
+Our security firewall detected unusual sign-in attempts from an unrecognized subnet. To prevent immediate account lock and loss of active emails, confirm your credentials right away.",
+      linkText: "Verify Mailbox Now → http://micros0ft-sso-alert.com/login",
+      headers: {
+        returnPath: "bounce@mailer-z9.micros0ft-sso-alert.com",
+        spf: "FAIL (ip 198.51.100.44 not authorized)",
+        dkim: "NONE",
+        actualTarget: "http://micros0ft-sso-alert.com/login?token=99481"
+      },
+      isPhishing: true,
+      redFlagSummary: "Typosquatted domain ('micros0ft' with a zero), artificial 2-hour panic deadline, and failed SPF authentication.",
+      takeaway: "Always check the exact domain spelling and use your known internal SSO portal rather than urgent email links."
+    },
+    {
+      id: 2,
+      channel: "CORPORATE EMAIL",
+      from: "People & Culture Ops <hr-ops@company.com>",
+      subject: "Reminder: Q4 Benefits Enrollment Closes Friday at 5:00 PM",
+      body: "Hi everyone,
+
+A quick reminder that open enrollment for health and dental coverage closes this Friday at 5:00 PM. You can review your selections anytime through the internal HR hub on the company intranet.",
+      linkText: "Intranet Portal: https://intranet.company.com/benefits",
+      headers: {
+        returnPath: "hr-ops@company.com",
+        spf: "PASS",
+        dkim: "PASS (signed by company.com)",
+        actualTarget: "https://intranet.company.com/benefits"
+      },
+      isPhishing: false,
+      redFlagSummary: "Legitimate internal domain (company.com), SPF/DKIM pass, no credential harvesting link, and points to the standard intranet.",
+      takeaway: "Not every reminder is a trap—verify sender authenticity and destination domains calmly instead of assuming everything is malicious."
+    },
+    {
+      id: 3,
+      channel: "CHAT / SLACK DM",
+      from: "David Vance — CEO (@dvance_exec_09)",
+      subject: "",
+      body: "Hey, are you at your desk? I'm in a back-to-back client meeting and can't talk. Need you to buy 4 x $100 digital gift cards for a partner appreciation bundle ASAP and send me the claim codes here. I'll have Finance reimburse you today.",
+      linkText: "",
+      headers: {
+        returnPath: "slack-dm://user/U098X771 (External Guest Account)",
+        spf: "N/A (Direct Message)",
+        dkim: "N/A",
+        actualTarget: "No link — requests gift card purchase & code transfer"
+      },
+      isPhishing: true,
+      redFlagSummary: "Classic CEO / executive impersonation requesting secrecy ('can't talk'), urgency, and gift card codes off-process.",
+      takeaway: "Executives do not ask employees to buy gift cards via chat. Always verify unusual financial or purchase requests through a second, trusted channel."
+    },
+    {
+      id: 4,
+      channel: "FACILITY NOTICE + QR",
+      from: "Building Security <frontdesk@office-park-notices.com>",
+      subject: "Mandatory Visitor & Wi-Fi Guest Pass QR Update",
+      body: "Attention Staff,
+
+Due to a network upgrade on Floors 2–5, scan the QR code below with your phone camera and sign in with your corporate credentials to keep uninterrupted access.",
+      linkText: "[QR CODE] → https://qr-wifi-auth-portal.net/corp-signin",
+      headers: {
+        returnPath: "noreply@office-park-notices.com",
+        spf: "SOFTFAIL",
+        dkim: "FAIL",
+        actualTarget: "https://qr-wifi-auth-portal.net/corp-signin"
+      },
+      isPhishing: true,
+      redFlagSummary: "'Quishing' (QR phishing) directing mobile devices to an external domain (qr-wifi-auth-portal.net) asking for corporate login credentials.",
+      takeaway: "QR codes hide destination URLs on mobile screens where browser bars are easy to miss. Never enter work passwords on unfamiliar QR login pages."
+    },
+    {
+      id: 5,
+      channel: "EMAIL + ATTACHMENT",
+      from: "Vendor Billing <billing@acme-supplies.com>",
+      subject: "Updated March Invoice #INV-4082",
+      body: "Hello Accounts Team,
+
+Please find attached the updated invoice for last month's office hardware shipment. Let us know if any adjustments are needed.",
+      linkText: "Attachment: Invoice_INV-4082_Details.pdf.exe (1.4 MB)",
+      headers: {
+        returnPath: "billing@acme-supplies.com",
+        spf: "PASS",
+        dkim: "PASS",
+        actualTarget: "Executable payload disguised with double extension (.pdf.exe)"
+      },
+      isPhishing: true,
+      redFlagSummary: "Double file extension ending in '.exe' disguised to look like a PDF document—even when the sender address appears legitimate (possibly compromised).",
+      takeaway: "Check full file extensions before opening attachments; invoices should be PDFs or standard documents, never executable (.exe / .scr / .js) files."
+    },
+    {
+      id: 6,
+      channel: "SECURITY PORTAL",
+      from: "AppSec Automated Notice <secops@company.com>",
+      subject: "Scheduled MFA Hardware Key Rollout — No Action Required Today",
+      body: "Hi,
+
+Starting next Monday, engineering and ops accounts will be invited to register a second FIDO2 passkey/hardware key. When your cohort opens, you will initiate enrollment directly from your Okta/SSO profile settings—never from an email link.",
+      linkText: "Reference Only: https://wiki.company.com/security/passkeys",
+      headers: {
+        returnPath: "secops@company.com",
+        spf: "PASS",
+        dkim: "PASS (signed by company.com)",
+        actualTarget: "https://wiki.company.com/security/passkeys"
+      },
+      isPhishing: false,
+      redFlagSummary: "Authentic internal domain (company.com), passes SPF/DKIM, does not ask for credentials or urgent clicks, and reinforces safe habits.",
+      takeaway: "Spotting genuine, low-pressure internal notices alongside real traps builds sharp security judgment without alarm fatigue."
+    }
+  ];
+
+  const state = {
+    index: 0,
+    score: 0,
+    integrity: 100,
+    streak: 0,
+    bestStreak: 0,
+    soundOn: true,
+    history: []
+  };
+
+  let audioCtx = null;
+
+  function playTone(type) {
+    if (!state.soundOn) return;
+    try {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+
+      if (type === "ok") {
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(880, now + 0.14);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.19);
+      } else if (type === "bad") {
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(190, now);
+        osc.frequency.linearRampToValueAtTime(95, now + 0.28);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.31);
+      } else {
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(660, now);
+        gain.gain.setValueAtTime(0.06, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.08);
+      }
+    } catch (_) {
+      // Ignore audio errors on restricted devices
+    }
+  }
+
+  // Matrix rain canvas
+  const canvas = document.getElementById("matrix-bg");
+  const ctx = canvas.getContext("2d");
+  const glyphs = "01アイウエオカキクケコサシスセソタチツテト<>#$%&*";
+  const fontSize = 15;
+  let columns = 0;
+  let drops = [];
+
+  function resizeCanvas() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    columns = Math.floor(canvas.width / fontSize);
+    drops = Array.from({ length: columns }, () => Math.random() * -40);
+  }
+
+  window.addEventListener("resize", resizeCanvas);
+  resizeCanvas();
+
+  setInterval(() => {
+    ctx.fillStyle = "rgba(4, 8, 5, 0.08)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#00ff41";
+    ctx.font = fontSize + "px monospace";
+    for (let i = 0; i < drops.length; i++) {
+      const char = glyphs[Math.floor(Math.random() * glyphs.length)];
+      ctx.fillText(char, i * fontSize, drops[i] * fontSize);
+      if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) {
+        drops[i] = 0;
+      }
+      drops[i]++;
+    }
+  }, 48);
+
+  // Intro typewriter
+  const introLines =
+    "Wake up, Employee...
+
+" +
+    "Adversarial signals have slipped into the corporate construct—spoofed domains, urgency traps, QR lures, and disguised executables.
+
+" +
+    "Your task across 6 live transmissions is to separate real signals from deceptive glitches before System Integrity drops.";
+
+  const introEl = document.getElementById("intro-typewriter");
+  let charIdx = 0;
+  const typeTimer = setInterval(() => {
+    introEl.textContent = introLines.slice(0, charIdx);
+    charIdx++;
+    if (charIdx > introLines.length) {
+      clearInterval(typeTimer);
+    }
+  }, 18);
+
+  // DOM references
+  const appRoot = document.getElementById("app-root");
+  const introScreen = document.getElementById("intro-screen");
+  const missionScreen = document.getElementById("mission-screen");
+  const summaryScreen = document.getElementById("summary-screen");
+
+  const hudMission = document.getElementById("hud-mission");
+  const hudScore = document.getElementById("hud-score");
+  const hudIntegrityLabel = document.getElementById("hud-integrity-label");
+  const integrityFill = document.getElementById("integrity-fill");
+  const soundToggle = document.getElementById("sound-toggle");
+
+  const missionCounter = document.getElementById("mission-counter");
+  const missionChannel = document.getElementById("mission-channel");
+  const missionStreak = document.getElementById("mission-streak");
+  const msgFrom = document.getElementById("msg-from");
+  const msgSubjectRow = document.getElementById("msg-subject-row");
+  const msgSubject = document.getElementById("msg-subject");
+  const msgBody = document.getElementById("msg-body");
+  const msgLinkPreview = document.getElementById("msg-link-preview");
+
+  const inspectorBtn = document.getElementById("inspector-btn");
+  const inspectorDrawer = document.getElementById("inspector-drawer");
+  const redPillBtn = document.getElementById("red-pill-btn");
+  const bluePillBtn = document.getElementById("blue-pill-btn");
+  const feedbackBox = document.getElementById("feedback-box");
+  const feedbackHead = document.getElementById("feedback-head");
+  const feedbackBody = document.getElementById("feedback-body");
+  const nextBtn = document.getElementById("next-btn");
+
+  function updateHud() {
+    hudMission.textContent = "MISSION: " + Math.min(state.index + 1, MISSIONS.length) + "/" + MISSIONS.length;
+    hudScore.textContent = "SCORE: " + state.score;
+    hudIntegrityLabel.textContent = "INTEGRITY: " + state.integrity + "%";
+    integrityFill.style.width = state.integrity + "%";
+
+    if (state.integrity > 60) {
+      integrityFill.style.background = "linear-gradient(90deg, #00b32c, #00ff41)";
+    } else if (state.integrity > 30) {
+      integrityFill.style.background = "linear-gradient(90deg, #d97706, #fbbf24)";
+    } else {
+      integrityFill.style.background = "linear-gradient(90deg, #be123c, #ff3b5c)";
+    }
+  }
+
+  function renderMission() {
+    const m = MISSIONS[state.index];
+    updateHud();
+
+    missionCounter.textContent = "MISSION " + (state.index + 1) + " OF " + MISSIONS.length;
+    missionChannel.textContent = m.channel;
+    missionStreak.textContent = "STREAK: " + state.streak;
+
+    msgFrom.textContent = m.from;
+    if (m.subject) {
+      msgSubjectRow.classList.remove("hidden");
+      msgSubject.textContent = m.subject;
+    } else {
+      msgSubjectRow.classList.add("hidden");
+      msgSubject.textContent = "";
+    }
+
+    msgBody.textContent = m.body;
+
+    if (m.linkText) {
+      msgLinkPreview.classList.remove("hidden");
+      msgLinkPreview.textContent = m.linkText;
+    } else {
+      msgLinkPreview.classList.add("hidden");
+      msgLinkPreview.textContent = "";
+    }
+
+    inspectorDrawer.classList.remove("open");
+    inspectorDrawer.innerHTML =
+      "<strong>Return-Path:</strong> " + escapeHtml(m.headers.returnPath) + "<br>" +
+      "<strong>SPF Status:</strong> " + escapeHtml(m.headers.spf) + "<br>" +
+      "<strong>DKIM Status:</strong> " + escapeHtml(m.headers.dkim) + "<br>" +
+      "<strong>Resolved Target / Payload:</strong> " + escapeHtml(m.headers.actualTarget);
+
+    redPillBtn.disabled = false;
+    bluePillBtn.disabled = false;
+    feedbackBox.classList.add("hidden");
+    feedbackBox.classList.remove("feedback-ok", "feedback-bad");
+    nextBtn.textContent = state.index === MISSIONS.length - 1 ? "VIEW FINAL DEBRIEF →" : "NEXT MISSION →";
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function handleChoice(choseRedPill) {
+    const m = MISSIONS[state.index];
+    const userSaysPhishing = choseRedPill;
+    const correct = userSaysPhishing === m.isPhishing;
+
+    redPillBtn.disabled = true;
+    bluePillBtn.disabled = true;
+    feedbackBox.classList.remove("hidden");
+
+    if (correct) {
+      state.streak += 1;
+      state.bestStreak = Math.max(state.bestStreak, state.streak);
+      const bonus = state.streak > 1 ? (state.streak - 1) * 25 : 0;
+      const earned = 100 + bonus;
+      state.score += earned;
+      playTone("ok");
+
+      feedbackBox.classList.add("feedback-ok");
+      feedbackHead.textContent = "✓ SIGNAL VERIFIED (+" + earned + " PTS)";
+    } else {
+      state.streak = 0;
+      state.integrity = Math.max(0, state.integrity - 25);
+      playTone("bad");
+
+      appRoot.classList.remove("glitch-flash");
+      void appRoot.offsetWidth;
+      appRoot.classList.add("glitch-flash");
+
+      feedbackBox.classList.add("feedback-bad");
+      feedbackHead.textContent = "⚠ GLITCH MISSED (-25% SYSTEM INTEGRITY)";
+    }
+
+    feedbackBody.innerHTML =
+      "<p><strong>Analysis:</strong> " + escapeHtml(m.redFlagSummary) + "</p>" +
+      "<p style='margin-top:8px;'><strong>Field Rule:</strong> " + escapeHtml(m.takeaway) + "</p>";
+
+    state.history.push({
+      missionNum: state.index + 1,
+      channel: m.channel,
+      subject: m.subject || m.from,
+      correct: correct,
+      choseRedPill: choseRedPill,
+      isPhishing: m.isPhishing,
+      takeaway: m.takeaway
+    });
+
+    updateHud();
+  }
+
+  function showSummary() {
+    missionScreen.classList.add("hidden");
+    summaryScreen.classList.remove("hidden");
+
+    const correctCount = state.history.filter(h => h.correct).length;
+    let rank = "TRAPPED IN THE SIMULATION";
+    let note = "Several deceptive signals slipped past your filters. Re-enter and use the Header Inspector on every transmission.";
+
+    if (correctCount === MISSIONS.length && state.integrity >= 75) {
+      rank = "THE ONE // CYBER GUARDIAN";
+      note = "Sharp instinct and disciplined verification. You spotted every glitch and protected the construct.";
+    } else if (correctCount >= 4) {
+      rank = "ZION DEFENDER";
+      note = "Strong situational awareness across most channels. Watch out for subtle lookalike domains and mobile QR lures.";
+    }
+
+    document.getElementById("summary-subtitle").textContent = note;
+    document.getElementById("rank-badge").textContent = "RANK: " + rank;
+    document.getElementById("summary-stats").innerHTML =
+      "<strong>Final Score:</strong> " + state.score + " pts<br>" +
+      "<strong>Accuracy:</strong> " + correctCount + " / " + MISSIONS.length + " missions cleared<br>" +
+      "<strong>Remaining System Integrity:</strong> " + state.integrity + "%<br>" +
+      "<strong>Best Streak:</strong> " + state.bestStreak;
+
+    const listEl = document.getElementById("summary-list");
+    listEl.innerHTML = "";
+    state.history.forEach(item => {
+      const div = document.createElement("div");
+      div.className = "summary-item";
+      const verdict = item.isPhishing ? "Phishing Trap (Red Pill)" : "Legitimate Signal (Blue Pill)";
+      const mark = item.correct ? "[CLEARED]" : "[BREACH]";
+      div.innerHTML =
+        "<strong>" + mark + " Mission " + item.missionNum + " (" + escapeHtml(item.channel) + "):</strong> " +
+        escapeHtml(item.subject) + "<br>" +
+        "<span style='color:var(--muted);'>Truth: " + escapeHtml(verdict) + " — " + escapeHtml(item.takeaway) + "</span>";
+      listEl.appendChild(div);
+    });
+  }
+
+  function resetGame() {
+    state.index = 0;
+    state.score = 0;
+    state.integrity = 100;
+    state.streak = 0;
+    state.bestStreak = 0;
+    state.history = [];
+    summaryScreen.classList.add("hidden");
+    missionScreen.classList.remove("hidden");
+    renderMission();
+  }
+
+  document.getElementById("start-btn").addEventListener("click", () => {
+    playTone("click");
+    introScreen.classList.add("hidden");
+    missionScreen.classList.remove("hidden");
+    renderMission();
+  });
+
+  inspectorBtn.addEventListener("click", () => {
+    playTone("click");
+    inspectorDrawer.classList.toggle("open");
+  });
+
+  redPillBtn.addEventListener("click", () => handleChoice(true));
+  bluePillBtn.addEventListener("click", () => handleChoice(false));
+
+  nextBtn.addEventListener("click", () => {
+    playTone("click");
+    state.index += 1;
+    if (state.index < MISSIONS.length) {
+      renderMission();
+    } else {
+      showSummary();
+    }
+  });
+
+  document.getElementById("replay-btn").addEventListener("click", () => {
+    playTone("click");
+    resetGame();
+  });
+
+  soundToggle.addEventListener("click", () => {
+    state.soundOn = !state.soundOn;
+    soundToggle.textContent = "SFX: " + (state.soundOn ? "ON" : "OFF");
+  });
+})();
+</script>
+</body>
+</html>
